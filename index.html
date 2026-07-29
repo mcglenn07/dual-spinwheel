@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dual Spinwheel</title>
+<style>
+  :root {
+    --bg: #14151a;
+    --panel: #1d1f27;
+    --panel-border: #2c2f3a;
+    --text: #f2f3f7;
+    --muted: #9498a8;
+    --accent-a: #ff6b6b;
+    --accent-b: #4d96ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% -10%, #23263000, var(--bg)) var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 32px 16px 64px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.8rem;
+    margin: 0 0 4px;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: 0.95rem;
+  }
+  .global-controls {
+    display: flex;
+    justify-content: center;
+    margin: 0 0 28px;
+  }
+  #spin-both-btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 36px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-family: inherit;
+    color: #10121a;
+    background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  #spin-both-btn:active { transform: scale(0.97); }
+  #spin-both-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  #spin-both-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .wheels {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  @media (max-width: 620px) {
+    .wheels { flex-wrap: wrap; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 16px;
+    width: 300px;
+    min-width: 0;
+    flex: 1 1 300px;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .wheel-stage {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 16px;
+  }
+  .pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 24px solid var(--text);
+    z-index: 5;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4));
+  }
+  .wheel-stage canvas {
+    border-radius: 50%;
+    display: block;
+    box-shadow: 0 0 0 4px var(--panel-border), 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .controls {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 90px;
+    resize: vertical;
+    background: #14151c;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    line-height: 1.4;
+  }
+  textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent-b);
+    outline-offset: 1px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    flex: 1;
+    color: #10121a;
+  }
+  .btn-primary.a { background: var(--accent-a); }
+  .btn-primary.b { background: var(--accent-b); }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--panel-border);
+    color: var(--muted);
+  }
+  .btn-secondary:hover { color: var(--text); border-color: var(--muted); }
+  .count {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align: right;
+    margin-top: -4px;
+  }
+
+  /* Result modal */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,11,15,0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    padding: 32px 28px 24px;
+    width: 340px;
+    max-width: 90vw;
+    text-align: center;
+    transform: translateY(12px) scale(0.96);
+    transition: transform 0.25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .overlay.show .modal { transform: translateY(0) scale(1); }
+  .modal .label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .modal .label {
+    margin-top: 18px;
+  }
+  .modal .label:first-of-type { margin-top: 0; }
+  .modal .result-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .modal .result {
+    flex: 1;
+    text-align: left;
+    font-size: 1.3rem;
+    font-weight: 700;
+    word-break: break-word;
+  }
+  .icon-btn {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #10121a;
+  }
+  .icon-btn.a { background: var(--accent-a); }
+  .icon-btn.b { background: var(--accent-b); }
+  .modal .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .modal .actions button { flex: 1; }
+  #confetti-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    pointer-events: none;
+  }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-top: 40px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Dual Spinwheel</h1>
+<p class="subtitle">Two wheels, two lists, one spin. Celebrate, remove, repeat.</p>
+
+<div class="global-controls">
+  <button id="spin-both-btn">Spin Both</button>
+</div>
+
+<div class="wheels">
+  <div class="panel" data-wheel="a">
+    <h2><span class="dot" style="background:var(--accent-a)"></span>Wheel A</h2>
+    <div class="wheel-stage">
+      <div class="pointer"></div>
+      <canvas width="260" height="260"></canvas>
+    </div>
+    <div class="controls">
+      <textarea placeholder="One item per line" spellcheck="false"></textarea>
+      <div class="count">0 items</div>
+      <div class="row">
+        <button class="btn-secondary" data-action="apply">Update list</button>
+        <button class="btn-secondary" data-action="shuffle">Reshuffle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" data-wheel="b">
+    <h2><span class="dot" style="background:var(--accent-b)"></span>Wheel B</h2>
+    <div class="wheel-stage">
+      <div class="pointer"></div>
+      <canvas width="260" height="260"></canvas>
+    </div>
+    <div class="controls">
+      <textarea placeholder="One item per line" spellcheck="false"></textarea>
+      <div class="count">0 items</div>
+      <div class="row">
+        <button class="btn-secondary" data-action="apply">Update list</button>
+        <button class="btn-secondary" data-action="shuffle">Reshuffle</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>Edit the lists, hit "Update list", then Spin Both. Winners can be removed from either pool after each spin.</footer>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="label"><span class="dot" style="background:var(--accent-a)"></span> Wheel A landed on</div>
+    <div class="result-row">
+      <div class="result" id="modal-result-a">—</div>
+      <button class="icon-btn a result-remove" id="btn-remove-a" title="Remove from pool" aria-label="Remove from pool">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </button>
+    </div>
+    <div class="label"><span class="dot" style="background:var(--accent-b)"></span> Wheel B landed on</div>
+    <div class="result-row">
+      <div class="result" id="modal-result-b">—</div>
+      <button class="icon-btn b result-remove" id="btn-remove-b" title="Remove from pool" aria-label="Remove from pool">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </button>
+    </div>
+    <div class="actions">
+      <button class="btn-secondary" id="btn-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const PALETTES = {
+    a: ["#ff6b6b", "#ffa36b", "#ffd36b", "#ff8f6b", "#ff5b8f", "#ff7b5b"],
+    b: ["#4d96ff", "#4dd2ff", "#6b7bff", "#4dc9ff", "#5b7bff", "#4da8ff"]
+  };
+  const DEFAULTS = {
+    a: ["Pizza", "Tacos", "Sushi", "Burgers", "Pasta", "Salad"],
+    b: ["Alice", "Bob", "Charlie", "Dana", "Evan"]
+  };
+
+  function makeWheel(key, callbacks) {
+    const panel = document.querySelector('.panel[data-wheel="' + key + '"]');
+    const canvas = panel.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    const pointerEl = panel.querySelector(".pointer");
+    const textarea = panel.querySelector("textarea");
+    const countEl = panel.querySelector(".count");
+    const applyBtn = panel.querySelector('[data-action="apply"]');
+    const shuffleBtn = panel.querySelector('[data-action="shuffle"]');
+
+    const state = {
+      key,
+      items: DEFAULTS[key].slice(),
+      rotation: 0,
+      spinning: false,
+      lastWinnerIndex: -1
+    };
+
+    textarea.value = state.items.join("\n");
+    updateCount();
+
+    function updateCount() {
+      countEl.textContent = state.items.length + " item" + (state.items.length === 1 ? "" : "s");
+      callbacks.onChange();
+    }
+
+    function parseTextarea() {
+      const lines = textarea.value
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+      state.items = lines;
+      updateCount();
+      draw();
+    }
+
+    function syncTextarea() {
+      textarea.value = state.items.join("\n");
+    }
+
+    function draw() {
+      const w = canvas.width, h = canvas.height;
+      const cx = w / 2, cy = h / 2, r = w / 2 - 4;
+      ctx.clearRect(0, 0, w, h);
+
+      const n = state.items.length;
+      if (n === 0) {
+        ctx.save();
+        ctx.fillStyle = "#2c2f3a";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#9498a8";
+        ctx.font = "600 16px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Add items", cx, cy);
+        ctx.restore();
+        return;
+      }
+
+      const slice = (Math.PI * 2) / n;
+      const palette = PALETTES[key];
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(state.rotation);
+
+      for (let i = 0; i < n; i++) {
+        const start = i * slice;
+        const end = start + slice;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, start, end);
+        ctx.closePath();
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.15)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(start + slice / 2);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#10121a";
+        ctx.font = "600 " + Math.max(11, Math.min(16, 220 / n)) + "px -apple-system, sans-serif";
+        const label = state.items[i].length > 18 ? state.items[i].slice(0, 17) + "…" : state.items[i];
+        ctx.fillText(label, r - 14, 0);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function currentWinnerIndex() {
+      // Pointer points to top (12 o'clock = -90deg / 270deg reference).
+      const n = state.items.length;
+      if (n === 0) return -1;
+      const slice = (Math.PI * 2) / n;
+      const norm = ((-Math.PI / 2 - state.rotation) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      let idx = Math.floor(norm / slice);
+      idx = ((idx % n) + n) % n;
+      return idx;
+    }
+
+    function spin() {
+      if (state.spinning || state.items.length < 2) return;
+      state.spinning = true;
+      applyBtn.disabled = true;
+      shuffleBtn.disabled = true;
+      pointerEl.style.borderTopColor = "";
+      callbacks.onChange();
+
+      const n = state.items.length;
+      const targetIndex = Math.floor(Math.random() * n);
+      const slice = (Math.PI * 2) / n;
+      // angle (within circle, measured from 0 at rotation=0) so that targetIndex ends under pointer
+      const targetSliceCenter = targetIndex * slice + slice / 2;
+      const desiredNorm = ((-Math.PI / 2 - targetSliceCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+
+      const extraSpins = 6 + Math.floor(Math.random() * 3); // 6-8 full turns
+      const currentNorm = ((state.rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let delta = desiredNorm - currentNorm;
+      delta = ((delta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const finalRotation = state.rotation + extraSpins * Math.PI * 2 + delta;
+
+      const startRotation = state.rotation;
+      const duration = 4200;
+      const startTime = performance.now();
+
+      function ease(t) {
+        return 1 - Math.pow(1 - t, 4);
+      }
+
+      function frame(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = ease(t);
+        state.rotation = startRotation + (finalRotation - startRotation) * eased;
+        draw();
+        const liveIdx = currentWinnerIndex();
+        pointerEl.style.borderTopColor = PALETTES[key][liveIdx % PALETTES[key].length];
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          state.rotation = finalRotation;
+          draw();
+          state.spinning = false;
+          applyBtn.disabled = false;
+          shuffleBtn.disabled = false;
+          const winIdx = currentWinnerIndex();
+          state.lastWinnerIndex = winIdx;
+          pointerEl.style.borderTopColor = PALETTES[key][winIdx % PALETTES[key].length];
+          callbacks.onChange();
+          callbacks.onSpinDone(key, state.items[winIdx]);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function removeWinner() {
+      if (state.lastWinnerIndex < 0 || state.lastWinnerIndex >= state.items.length) return;
+      state.items.splice(state.lastWinnerIndex, 1);
+      state.lastWinnerIndex = -1;
+      syncTextarea();
+      updateCount();
+      state.rotation = 0;
+      pointerEl.style.borderTopColor = "";
+      draw();
+    }
+
+    function shuffle() {
+      if (state.spinning) return;
+      for (let i = state.items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.items[i], state.items[j]] = [state.items[j], state.items[i]];
+      }
+      state.lastWinnerIndex = -1;
+      syncTextarea();
+      state.rotation = 0;
+      pointerEl.style.borderTopColor = "";
+      draw();
+    }
+
+    applyBtn.addEventListener("click", () => {
+      parseTextarea();
+      state.rotation = 0;
+      state.lastWinnerIndex = -1;
+      pointerEl.style.borderTopColor = "";
+      draw();
+    });
+    shuffleBtn.addEventListener("click", shuffle);
+    textarea.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        parseTextarea();
+        state.rotation = 0;
+        state.lastWinnerIndex = -1;
+        pointerEl.style.borderTopColor = "";
+        draw();
+      }
+    });
+
+    draw();
+    return { state, removeWinner, draw, spin };
+  }
+
+  // ---- Global spin coordinator ----
+  const spinBothBtn = document.getElementById("spin-both-btn");
+  let wheelA, wheelB;
+  let pendingSpins = 0;
+  const spinResults = {};
+
+  function updateGlobalSpinState() {
+    if (!wheelA || !wheelB) return;
+    const ready =
+      !wheelA.state.spinning && !wheelB.state.spinning &&
+      wheelA.state.items.length >= 2 && wheelB.state.items.length >= 2;
+    spinBothBtn.disabled = !ready;
+  }
+
+  function handleSpinDone(key, value) {
+    spinResults[key] = value;
+    pendingSpins--;
+    if (pendingSpins === 0) {
+      showResultModal();
+      launchConfetti();
+    }
+  }
+
+  spinBothBtn.addEventListener("click", () => {
+    if (!wheelA || !wheelB) return;
+    if (wheelA.state.spinning || wheelB.state.spinning) return;
+    if (wheelA.state.items.length < 2 || wheelB.state.items.length < 2) return;
+    pendingSpins = 2;
+    wheelA.spin();
+    wheelB.spin();
+  });
+
+  wheelA = makeWheel("a", { onChange: updateGlobalSpinState, onSpinDone: handleSpinDone });
+  wheelB = makeWheel("b", { onChange: updateGlobalSpinState, onSpinDone: handleSpinDone });
+  updateGlobalSpinState();
+
+  // ---- Result modal ----
+  const overlay = document.getElementById("overlay");
+  const modalResultA = document.getElementById("modal-result-a");
+  const modalResultB = document.getElementById("modal-result-b");
+  const btnRemoveA = document.getElementById("btn-remove-a");
+  const btnRemoveB = document.getElementById("btn-remove-b");
+  const btnClose = document.getElementById("btn-close");
+
+  function showResultModal() {
+    modalResultA.textContent = spinResults.a;
+    modalResultB.textContent = spinResults.b;
+    btnRemoveA.disabled = false;
+    btnRemoveB.disabled = false;
+    overlay.classList.add("show");
+  }
+
+  btnRemoveA.addEventListener("click", () => {
+    wheelA.removeWinner();
+    btnRemoveA.disabled = true;
+  });
+  btnRemoveB.addEventListener("click", () => {
+    wheelB.removeWinner();
+    btnRemoveB.disabled = true;
+  });
+
+  btnClose.addEventListener("click", () => {
+    overlay.classList.remove("show");
+  });
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.classList.remove("show");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && overlay.classList.contains("show")) {
+      overlay.classList.remove("show");
+    }
+  });
+
+  // ---- Confetti popper ----
+  const confettiCanvas = document.getElementById("confetti-canvas");
+  const cctx = confettiCanvas.getContext("2d");
+  let confettiParticles = [];
+  let confettiRunning = false;
+
+  function resizeConfettiCanvas() {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeConfettiCanvas);
+  resizeConfettiCanvas();
+
+  const CONFETTI_COLORS = ["#ff6b6b", "#4d96ff", "#ffd36b", "#6bffb8", "#c66bff", "#ff8fd6"];
+
+  function spawnBurst(count, originFn, velocityFn) {
+    for (let i = 0; i < count; i++) {
+      const origin = originFn();
+      const velocity = velocityFn();
+      confettiParticles.push({
+        x: origin.x,
+        y: origin.y,
+        vx: velocity.vx,
+        vy: velocity.vy,
+        size: 5 + Math.random() * 5,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        rotation: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.3,
+        shape: Math.random() < 0.5 ? "rect" : "circle",
+        life: 0,
+        maxLife: 130 + Math.random() * 70
+      });
+    }
+  }
+
+  function launchConfetti() {
+    const w = confettiCanvas.width, h = confettiCanvas.height;
+
+    // top rain
+    spawnBurst(80,
+      () => ({ x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: -10 - Math.random() * 40 }),
+      () => ({ vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4 })
+    );
+
+    // left edge, shooting right + up
+    spawnBurst(45,
+      () => ({ x: -10 - Math.random() * 20, y: h * 0.35 + Math.random() * h * 0.55 }),
+      () => ({ vx: 5 + Math.random() * 7, vy: -(4 + Math.random() * 7) })
+    );
+
+    // right edge, shooting left + up
+    spawnBurst(45,
+      () => ({ x: w + 10 + Math.random() * 20, y: h * 0.35 + Math.random() * h * 0.55 }),
+      () => ({ vx: -(5 + Math.random() * 7), vy: -(4 + Math.random() * 7) })
+    );
+
+    // bottom edge, shooting up
+    spawnBurst(55,
+      () => ({ x: w * 0.15 + Math.random() * w * 0.7, y: h + 10 + Math.random() * 20 }),
+      () => ({ vx: (Math.random() - 0.5) * 8, vy: -(8 + Math.random() * 8) })
+    );
+
+    if (!confettiRunning) {
+      confettiRunning = true;
+      requestAnimationFrame(confettiFrame);
+    }
+  }
+
+  function confettiFrame() {
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    confettiParticles.forEach(p => {
+      p.vy += 0.08;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rotation += p.vr;
+      p.life++;
+      cctx.save();
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.rotation);
+      cctx.fillStyle = p.color;
+      cctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      if (p.shape === "rect") {
+        cctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      } else {
+        cctx.beginPath();
+        cctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+        cctx.fill();
+      }
+      cctx.restore();
+    });
+    confettiParticles = confettiParticles.filter(p =>
+      p.life < p.maxLife &&
+      p.y < confettiCanvas.height + 60 && p.y > -60 &&
+      p.x > -60 && p.x < confettiCanvas.width + 60
+    );
+    if (confettiParticles.length > 0) {
+      requestAnimationFrame(confettiFrame);
+    } else {
+      confettiRunning = false;
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+})();
+</script>
+
+</body>
+</html>
